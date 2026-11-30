@@ -89,12 +89,16 @@ enum Rubro: String, CaseIterable, Identifiable, Sendable {
 struct DemoRestaurante: Identifiable, Sendable {
     let slug: String
     let nombre: String
-    let rubro: Rubro
+    /// Puede faltar en restaurantes del SaaS que no eligieron rubro.
+    let rubro: Rubro?
     let lema: String
     let simbolo: String
     let colorHex: UInt32
+    /// Nombre de imagen del bundle o, para restaurantes del SaaS, URL https / ruta del backend.
     let portada: String
     let carta: CartaResponse
+    /// Publicado en el SaaS: su carta se descarga de la API al abrirlo.
+    var remoto = false
 
     var id: String { slug }
     var color: Color { Color(hex: colorHex) }

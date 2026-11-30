@@ -25,6 +25,11 @@ final class AppEnvironment {
     var adminActivo = false
     /// Cambia con cada edición del administrador para refrescar las vistas.
     var versionCatalogo = 0
+    /// Restaurantes publicados en el SaaS (se muestran en el inicio junto a los de demostración).
+    var restaurantesRemotos: [DemoRestaurante] = []
+    var errorRestaurantesRemotos: String?
+    /// Cartas descargadas de los restaurantes del SaaS (panel de administración), por slug.
+    var cartasRemotas: [String: CartaResponse] = [:]
     private(set) var api: APIClient
     private(set) var orders: OrderSubmissionService
     private(set) var configError: String?

@@ -28,6 +28,8 @@ struct AfiliarRestauranteView: View {
         if let c = env.carta, !DemoCatalog.esDemo(c.restaurante.slug) {
             lista.append(Opcion(slug: c.restaurante.slug, nombre: c.restaurante.nombre, configuracion: c.restaurante.configuracion))
         }
+        lista += env.restaurantesRemotos.filter { r in !lista.contains { $0.slug == r.slug } }
+            .map { Opcion(slug: $0.slug, nombre: $0.nombre, configuracion: $0.carta.restaurante.configuracion) }
         lista += env.restaurantes(incluirOcultos: true).map { Opcion(slug: $0.slug, nombre: $0.nombre, configuracion: $0.carta.restaurante.configuracion) }
         return lista
     }

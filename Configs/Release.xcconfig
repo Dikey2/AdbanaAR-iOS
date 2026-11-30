@@ -1,6 +1,6 @@
 // Configuración Release. Producción exige HTTPS (AppConfig rechaza http remoto).
 // URL del backend en la nube (AWS). Se puede sobrescribir en Local.xcconfig.
-ADBANA_API_BASE_URL = https:/$()/3.143.255.64.nip.io
+ADBANA_API_BASE_URL = https:/$()/adbana-saas.onrender.com
 ADBANA_BUNDLE_ID = pe.edu.tecsup.adbana.ar
 ADBANA_ENVIRONMENT = produccion
 

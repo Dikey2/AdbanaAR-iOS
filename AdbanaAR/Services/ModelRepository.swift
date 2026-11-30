@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// Origen del recurso 3D de un producto, según lo que realmente expone el backend.
@@ -91,7 +92,9 @@ actor ModelRepository {
     }
 
     private func download(_ url: URL, slug: String, productoId: Int) async throws -> URL {
-        let dest = cacheDir.appendingPathComponent("\(slug)-\(productoId).usdz")
+        // La clave incluye la URL: si el restaurante sube un modelo nuevo (otro nombre de archivo), se descarga al momento.
+        let huella = SHA256.hash(data: Data(url.absoluteString.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+        let dest = cacheDir.appendingPathComponent("\(slug)-\(productoId)-\(huella).usdz")
         if let attrs = try? FileManager.default.attributesOfItem(atPath: dest.path),
            let date = attrs[.modificationDate] as? Date, Date().timeIntervalSince(date) < 3600 {
             return dest

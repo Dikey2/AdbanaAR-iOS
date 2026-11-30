@@ -12,16 +12,46 @@ struct AdminPanelView: View {
 
     var body: some View {
         let restaurantes = env.restaurantes(incluirOcultos: true)
+        let remotos = env.restaurantesRemotos
+        let platosRemotos = remotos.compactMap { env.cartasRemotas[$0.slug] }.flatMap { $0.carta.flatMap(\.productos) }.count
         let pedidos = env.historial.fetch()
         Form {
             Section {
                 HStack(spacing: 12) {
-                    resumen("\(restaurantes.count)", "Restaurantes", "storefront")
-                    resumen("\(restaurantes.flatMap { $0.carta.carta.flatMap(\.productos) }.count)", "Platos", "fork.knife")
+                    resumen("\(restaurantes.count + remotos.count)", "Restaurantes", "storefront")
+                    resumen("\(restaurantes.flatMap { $0.carta.carta.flatMap(\.productos) }.count + platosRemotos)", "Platos", "fork.knife")
                     resumen("\(pedidos.filter { !$0.status.isFinal }.count)", "Pedidos activos", "bag")
                 }
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
+            }
+
+            Section {
+                if remotos.isEmpty {
+                    Text(env.errorRestaurantesRemotos ?? "Aún no hay restaurantes publicados en el SaaS.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                ForEach(remotos) { r in
+                    NavigationLink {
+                        AdminRestauranteRemotoView(slug: r.slug)
+                    } label: {
+                        HStack(spacing: 12) {
+                            LogoRestaurante(simbolo: r.simbolo, color: r.color, tam: 40)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(r.nombre).font(.headline)
+                                Text("\(env.cartasRemotas[r.slug].map { "\($0.carta.flatMap(\.productos).count) platos" } ?? "Cargando carta…") · \(estadoAR(r))")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text("SaaS").font(.caption2.bold()).foregroundStyle(.white)
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(Color.accentColor, in: Capsule())
+                        }
+                    }
+                    .accessibilityIdentifier("admin-remoto-\(r.slug)")
+                }
+            } header: { Text("Restaurantes del SaaS") } footer: {
+                Text("Se crean y editan en el panel web de Adbana. Desliza hacia abajo para actualizar.")
             }
 
             Section {
@@ -46,7 +76,7 @@ struct AdminPanelView: View {
                     }
                     .accessibilityIdentifier("admin-restaurante-\(r.slug)")
                 }
-            } header: { Text("Restaurantes y carta") } footer: {
+            } header: { Text("Restaurantes incluidos en la app") } footer: {
                 Text("Edita nombre, descripción, horario, modalidades, platos, precios y disponibilidad.")
             }
 
@@ -87,6 +117,8 @@ struct AdminPanelView: View {
         }
         .navigationTitle("Administrador")
         .onAppear { urlServidor = env.preferences.apiBaseURL ?? "" }
+        .task { await actualizarSaaS() }
+        .refreshable { await actualizarSaaS() }
         .confirmationDialog("¿Restablecer el catálogo?", isPresented: $confirmarRestablecer, titleVisibility: .visible) {
             Button("Restablecer", role: .destructive) {
                 env.restablecerCatalogo()
@@ -108,6 +140,11 @@ struct AdminPanelView: View {
             Text("Solo se borran los pedidos de los restaurantes incluidos en la app. Los pedidos reales no se tocan.")
         }
         .sheet(isPresented: $cambiarPIN) { CambiarPINView() }
+    }
+
+    private func actualizarSaaS() async {
+        await env.cargarRestaurantesRemotos()
+        await env.cargarCartasRemotas()
     }
 
     private func estadoAR(_ r: DemoRestaurante) -> String {

@@ -82,9 +82,16 @@ struct ConfiguracionDTO: Codable, Hashable, Sendable {
     let horario: String?
     /// Ampliación propuesta (docs/PROPUESTA_BACKEND_UBICACION_AR.md): zona donde se permite la AR.
     let ubicacionAR: GeocercaAR?
+    /// Presentación configurada en el panel del SaaS (inicio de la app).
+    var rubro: String? = nil
+    var lema: String? = nil
+    /// Color de marca "#RRGGBB".
+    var color: String? = nil
+    /// Imagen de portada: https o ruta relativa del backend.
+    var portada: String? = nil
 
     private enum CodingKeys: String, CodingKey {
-        case modalidades, descripcion, direccion, horario
+        case modalidades, descripcion, direccion, horario, rubro, lema, color, portada
         case ubicacionAR = "ubicacion_ar"
     }
 
@@ -101,6 +108,10 @@ struct ConfiguracionDTO: Codable, Hashable, Sendable {
         horario = try c.decodeIfPresent(String.self, forKey: .horario)
         // Un valor mal formado no debe impedir abrir la carta: se ignora.
         ubicacionAR = (try? c.decodeIfPresent(GeocercaAR.self, forKey: .ubicacionAR)) ?? nil
+        rubro = (try? c.decodeIfPresent(String.self, forKey: .rubro)) ?? nil
+        lema = (try? c.decodeIfPresent(String.self, forKey: .lema)) ?? nil
+        color = (try? c.decodeIfPresent(String.self, forKey: .color)) ?? nil
+        portada = (try? c.decodeIfPresent(String.self, forKey: .portada)) ?? nil
     }
 }
 
@@ -240,7 +251,23 @@ struct RestauranteResumenDTO: Codable, Hashable, Identifiable, Sendable {
     let nombre: String
     let slug: String
     let telefono: String?
+    var configuracion: ConfiguracionDTO? = nil
     var id: String { slug }
+
+    private enum CodingKeys: String, CodingKey { case nombre, slug, telefono, configuracion }
+
+    init(nombre: String, slug: String, telefono: String?, configuracion: ConfiguracionDTO? = nil) {
+        self.nombre = nombre; self.slug = slug; self.telefono = telefono; self.configuracion = configuracion
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        nombre = try c.decode(String.self, forKey: .nombre)
+        slug = try c.decode(String.self, forKey: .slug)
+        telefono = try c.decodeIfPresent(String.self, forKey: .telefono)
+        // PHP serializa la configuración vacía como []: se trata como "sin configuración".
+        configuracion = (try? c.decodeIfPresent(ConfiguracionDTO.self, forKey: .configuracion)) ?? nil
+    }
 }
 
 struct PaginaRestaurantes: Codable, Sendable {

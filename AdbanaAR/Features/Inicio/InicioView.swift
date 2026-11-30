@@ -14,9 +14,15 @@ struct InicioView: View {
     @State private var abrirCarta = false
     @State private var conectar = false
     @State private var afiliar = false
+    @State private var abriendo: String?
+    @State private var errorAbrir: String?
+    @Environment(\.scenePhase) private var scenePhase
+
+    /// Restaurantes del SaaS primero, luego los de demostración incluidos en la app.
+    private var todos: [DemoRestaurante] { env.restaurantesRemotos + env.restaurantes() }
 
     private var restaurantes: [DemoRestaurante] {
-        env.restaurantes().filter { rubro == nil || $0.rubro == rubro }
+        todos.filter { rubro == nil || $0.rubro == rubro }
     }
 
     var body: some View {
@@ -40,7 +46,15 @@ struct InicioView: View {
                 .scrollDismissesKeyboard(.immediately)
                 .background(Color(.systemBackground))
                 .ignoresSafeArea(edges: .top)
+                .refreshable { await env.cargarRestaurantesRemotos() }
             }
+            .task { await env.cargarRestaurantesRemotos() }
+            .onChange(of: scenePhase) { _, fase in
+                if fase == .active { Task { await env.cargarRestaurantesRemotos() } }
+            }
+            .alert("No se pudo abrir la carta", isPresented: Binding(get: { errorAbrir != nil }, set: { if !$0 { errorAbrir = nil } })) {
+                Button("Aceptar", role: .cancel) {}
+            } message: { Text(errorAbrir ?? "") }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $abrirCarta) { CartaView() }
             .navigationDestination(isPresented: $conectar) { RestaurantPickerView() }
@@ -49,8 +63,26 @@ struct InicioView: View {
     }
 
     private func abrir(_ r: DemoRestaurante) {
-        env.activate(carta: r.carta, mesaCodigo: nil)
-        abrirCarta = true
+        guard r.remoto else {
+            env.activate(carta: r.carta, mesaCodigo: nil)
+            abrirCarta = true
+            return
+        }
+        guard abriendo == nil else { return }
+        abriendo = r.slug
+        Task {
+            defer { abriendo = nil }
+            do {
+                try await env.abrirRemoto(slug: r.slug)
+                abrirCarta = true
+            } catch let e as APIError {
+                errorAbrir = e.userMessage
+                if case .notFound = e { await env.cargarRestaurantesRemotos() }
+            } catch is CancellationError {
+            } catch {
+                errorAbrir = "Revisa tu conexión e inténtalo de nuevo."
+            }
+        }
     }
 
     // MARK: Cabecera
@@ -149,7 +181,7 @@ struct InicioView: View {
     private var logos: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 14) {
-                ForEach(env.restaurantes()) { r in
+                ForEach(todos) { r in
                     Button { abrir(r) } label: {
                         VStack(spacing: 6) {
                             LogoRestaurante(simbolo: r.simbolo, color: r.color, tam: 70)
@@ -179,9 +211,15 @@ struct InicioView: View {
                 .font(.footnote).foregroundStyle(.secondary)
                 .padding(.top, -8)
             ForEach(restaurantes) { r in
-                Button { abrir(r) } label: { TarjetaRestaurante(restaurante: r) }
+                Button { abrir(r) } label: {
+                    TarjetaRestaurante(restaurante: r)
+                        .overlay { if abriendo == r.slug { ProgressView().controlSize(.large) } }
+                }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("restaurante-\(r.slug)")
+            }
+            if restaurantes.isEmpty {
+                ContentUnavailableView("Sin restaurantes en este rubro", systemImage: "fork.knife")
             }
         }
         .padding(.horizontal)
@@ -253,8 +291,8 @@ struct InicioView: View {
                 .filter { $0.nombre.localizedCaseInsensitiveContains(busqueda) }
                 .map { (r, $0) }
         }
-        let locales = env.restaurantes().filter {
-            $0.nombre.localizedCaseInsensitiveContains(busqueda) || $0.rubro.titulo.localizedCaseInsensitiveContains(busqueda)
+        let locales = todos.filter {
+            $0.nombre.localizedCaseInsensitiveContains(busqueda) || ($0.rubro?.titulo.localizedCaseInsensitiveContains(busqueda) ?? false)
         }
         return VStack(alignment: .leading, spacing: 14) {
             if locales.isEmpty && platos.isEmpty {
@@ -358,6 +396,7 @@ struct TarjetaAcceso: View {
 }
 
 struct TarjetaRestaurante: View {
+    @Environment(AppEnvironment.self) private var env
     let restaurante: DemoRestaurante
 
     var body: some View {
@@ -369,6 +408,12 @@ struct TarjetaRestaurante: View {
                     Image(uiImage: img).resizable().scaledToFit()
                         .padding(.vertical, 12)
                         .shadow(color: .black.opacity(0.35), radius: 10, y: 8)
+                } else if let url = env.api.absoluteURL(restaurante.portada) {
+                    AsyncImage(url: url) { imagen in
+                        imagen.resizable().scaledToFill()
+                    } placeholder: { ProgressView() }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
                 }
             }
             .frame(height: 150)
@@ -384,7 +429,7 @@ struct TarjetaRestaurante: View {
                 LogoRestaurante(simbolo: restaurante.simbolo, color: restaurante.color, tam: 48)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(restaurante.nombre).font(.headline)
-                    Text("\(restaurante.rubro.titulo) · \(restaurante.lema)")
+                    Text([restaurante.rubro?.titulo, restaurante.lema].compactMap { $0 }.joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
