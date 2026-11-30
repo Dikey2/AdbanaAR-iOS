@@ -1,8 +1,11 @@
+/// Historial de pedidos del dispositivo (UIKit + Storyboard + CoreData).
+/// Demuestra: UIViewController, IBOutlet, IBAction, UITableView y Segue ("mostrarDetalle").
+/// Desarrollado por  Alexis Villar Collantes
+
+
 import SwiftUI
 import UIKit
 
-/// Historial de pedidos del dispositivo (UIKit + Storyboard + CoreData).
-/// Demuestra: UIViewController, IBOutlet, IBAction, UITableView y Segue ("mostrarDetalle").
 final class HistorialViewController: UIViewController, UITableViewDataSource, UITableViewDelegate {
     @IBOutlet weak var tableView: UITableView!
     @IBOutlet weak var filtroControl: UISegmentedControl!

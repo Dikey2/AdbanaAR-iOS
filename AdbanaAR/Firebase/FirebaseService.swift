@@ -107,6 +107,23 @@ final class FirebaseService {
         #endif
     }
 
+    /// Envía el correo de Firebase para restablecer la contraseña. Devuelve true si se envió.
+    func restablecerContrasena(email: String) async -> Bool {
+        #if canImport(FirebaseCore)
+        guard estado != .noConfigurado else { return false }
+        do {
+            try await Auth.auth().sendPasswordReset(withEmail: email)
+            ultimoError = nil
+            return true
+        } catch {
+            ultimoError = Self.mensaje(error)
+            return false
+        }
+        #else
+        return false
+        #endif
+    }
+
     func salir() {
         #if canImport(FirebaseCore)
         do { try Auth.auth().signOut() } catch { ultimoError = Self.mensaje(error) }
@@ -168,8 +185,25 @@ final class FirebaseService {
     }
     #endif
 
+    /// Mensaje claro en español para los errores de Firebase Authentication (AuthErrorCode).
     nonisolated static func mensaje(_ error: Error) -> String {
         let ns = error as NSError
+        if ns.domain == "FIRAuthErrorDomain" {
+            switch ns.code {
+            case 17004, 17009: return "Correo o contraseña incorrectos."
+            case 17011: return "No existe una cuenta con ese correo."
+            case 17008: return "El correo no tiene un formato válido."
+            case 17007: return "Ese correo ya tiene una cuenta. Usa \"Ingresar\"."
+            case 17025, 17012: return "Ese correo ya está vinculado a otra cuenta."
+            case 17026: return "La contraseña es muy débil: usa al menos 6 caracteres."
+            case 17010: return "Demasiados intentos. Espera un momento y vuelve a probar."
+            case 17020: return "Sin conexión a internet. Revisa tu red e inténtalo de nuevo."
+            case 17005: return "Esta cuenta está deshabilitada."
+            case 17014: return "Por seguridad, vuelve a iniciar sesión e inténtalo otra vez."
+            case 17006, 17085: return "Este método de acceso no está activado en Firebase."
+            default: return "No se pudo completar la acción (Firebase \(ns.code)). Inténtalo de nuevo."
+            }
+        }
         return "Firebase (\(ns.code)): \(ns.localizedDescription)"
     }
 }
